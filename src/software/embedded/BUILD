@@ -97,11 +97,6 @@ cc_binary(
     ],
 )
 
-sh_binary(
-    name = "setup_openocd_deps",
-    srcs = ["setup_openocd_deps.sh"],
-)
-
 filegroup(
     name = "hash_thunderloop_binary",
     srcs = ["hash_thunderloop_binary.sh"],

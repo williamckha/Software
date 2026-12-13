@@ -7,11 +7,3 @@ platform(
         "@platforms//cpu:aarch64",
     ],
 )
-
-platform(
-    name = "motor_board",
-    constraint_values = [
-        "@platforms//os:none",
-        "@platforms//cpu:armv6-m",
-    ],
-)

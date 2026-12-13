@@ -3,14 +3,7 @@
   hosts: THUNDERBOTS_HOSTS
 
   vars:
-    repo_root: "{{ workspace_dir | default(playbook_dir + '/../../../../') }}"
-    firmware_bin_name: "mdv6_firmware_main.bin"
-    firmware_archive_name: "mdv6_firmware.tar.gz"
-    script_path: "software/embedded/drivers/flash_motor_drivers.py"
-    cfg_path: "software/embedded/drivers/raspberrypi.cfg"
-    stm32_cfg_path: "software/embedded/drivers/stm32_rpi.cfg"
-    remote_dir: "~/motor_firmware"
-    arm_toolchain_path: "/opt/tbotspython/arm-none-eabi-gcc/bin"
+    remote_dir: "/home/{{ ansible_user }}/md_firmware"
 
   tasks:
     - name: Stop thunderloop service
@@ -18,114 +11,44 @@
       vars:
         service_name: thunderloop
 
-    - name: Build firmware locally
-      delegate_to: localhost
-      ansible.builtin.command: "bazel build @mdv6_firmware//:mdv6_firmware_main --platforms=//platforms:motor_board"
-      args:
-        chdir: "{{ repo_root }}"
-      changed_when: false
-
-    - name: Get binary path
-      delegate_to: localhost
-      ansible.builtin.command: "bazel cquery @mdv6_firmware//:mdv6_firmware_main --output=files --platforms=//platforms:motor_board"
-      args:
-        chdir: "{{ repo_root }}"
-      register: cquery_result
-      changed_when: false
-
-    - name: Set path facts
-      ansible.builtin.set_fact:
-        bazel_raw_out_path: "{{ cquery_result.stdout.strip() }}"
-        bazel_out_path: "{{ cquery_result.stdout.strip() }}.bin"
-
-    - name: Debug resolved paths
-      ansible.builtin.debug:
-        msg: "ELF Path: {{ bazel_raw_out_path }} | BIN Path: {{ bazel_out_path }}"
-
-    - name: Convert .elf binary to .bin binary
-      delegate_to: localhost
-      ansible.builtin.command: "{{ arm_toolchain_path }}/arm-none-eabi-objcopy -O binary {{ bazel_raw_out_path }} {{ bazel_out_path }}"
-      args:
-        chdir: "{{ repo_root }}"
-      changed_when: false
-
-    - name: Archive firmware binary locally
-      delegate_to: localhost
-      ansible.builtin.command: "tar -czf {{ firmware_archive_name }} {{ bazel_out_path | basename }}" # noqa: command-instead-of-module
-      args:
-        chdir: "{{ (repo_root, bazel_out_path | dirname) | path_join }}"
-      changed_when: false
-
-    - name: Remove existing remote directory
+    - name: Remove existing remote firmware directory
       ansible.builtin.file:
         path: "{{ remote_dir }}"
         state: absent
 
-    - name: Create directory on remote
+    - name: Create remote firmware directory
       ansible.builtin.file:
         path: "{{ remote_dir }}"
         state: directory
         mode: "0755"
 
-    - name: Copy firmware archive to remote
+    - name: Copy firmware binary to remote
       ansible.builtin.copy:
-        src: "{{ (repo_root, bazel_out_path | dirname, firmware_archive_name) | path_join }}"
-        dest: "{{ remote_dir }}/{{ firmware_archive_name }}"
+        src: "{{ playbook_dir }}/../md_firmware.bin"
+        dest: "{{ remote_dir }}/md_firmware.bin"
         mode: "0644"
 
-    - name: Copy flashing script to remote
+    - name: Copy bootloader host script to remote
       ansible.builtin.copy:
-        src: "{{ (repo_root, script_path) | path_join }}"
-        dest: "{{ remote_dir }}/flash_motor_drivers.py"
-        mode: "0755"
-
-    - name: Copy openocd config to remote
-      ansible.builtin.copy:
-        src: "{{ repo_root }}/{{ cfg_path }}"
-        dest: "{{ remote_dir }}/raspberrypi.cfg"
+        src: "{{ playbook_dir }}/../blhost.py"
+        dest: "{{ remote_dir }}/blhost.py"
         mode: "0644"
 
-    - name: Copy STM32 OpenOCD config to remote
-      ansible.builtin.copy:
-        src: "{{ repo_root }}/{{ stm32_cfg_path }}"
-        dest: "{{ remote_dir }}/stm32_rpi.cfg"
-        mode: "0644"
-
-    - name: Unarchive firmware on remote
-      ansible.builtin.unarchive:
-        src: "{{ remote_dir }}/{{ firmware_archive_name }}"
-        dest: "{{ remote_dir }}"
-        remote_src: true
-
-    - name: Configure Pinmux for SWD
-      ansible.builtin.shell: >
-        set -o pipefail;
-        echo {{ ansible_sudo_pass }} | sudo -S pinctrl set 4 ip pu &&
-        echo {{ ansible_sudo_pass }} | sudo -S pinctrl set 17 ip pu &&
-        echo {{ ansible_sudo_pass }} | sudo -S pinctrl set 18 ip pu
-      args:
-        executable: /bin/bash
-      failed_when: false
-      changed_when: false
-
-    - name: Run flashing script for Motor Drivers (FL FR BL BR)
-      ansible.builtin.shell: >
-        set -o pipefail;
-        echo {{ ansible_sudo_pass }} | sudo -S python3 flash_motor_drivers.py FL FR BL BR
-      args:
-        chdir: "{{ remote_dir }}"
-        executable: /bin/bash
+    - name: Reboot motor driver boards into bootloader
+      become: true
+      become_method: ansible.builtin.sudo
+      ansible.builtin.command: >
+        /opt/tbotspython/bin/python3 {{ remote_dir }}/blhost.py
+        -i socketcan -c can0 reboot
       changed_when: true
 
-    - name: Restore Pinmux for SPI
-      ansible.builtin.shell: >
-        set -o pipefail;
-        echo {{ ansible_sudo_pass }} | sudo -S pinctrl set 17 op dh pu &&
-        echo {{ ansible_sudo_pass }} | sudo -S pinctrl set 18 op dh pu
-      args:
-        executable: /bin/bash
-      failed_when: false
-      changed_when: false
+    - name: Flash firmware to motor driver boards
+      become: true
+      become_method: ansible.builtin.sudo
+      ansible.builtin.command: >
+        /opt/tbotspython/bin/python3 {{ remote_dir }}/blhost.py
+        -i socketcan -c can0 flash {{ remote_dir }}/md_firmware.bin
+      changed_when: true
 
     - name: Start thunderloop service
       ansible.builtin.include_tasks: ../tasks/start_service.yml

@@ -268,17 +268,6 @@ http_archive(
     url = "https://github.com/saebyn/munkres-cpp/archive/61086fcf5b3a8ad4bda578cdc2d1dca57b548786.tar.gz",
 )
 
-# For flashing the motor driver board
-http_archive(
-    name = "bazel_embedded",
-    sha256 = "91a78efbb0f94479fe9ca2912aced712be9e7028325bada9a73e7d325427b404",
-    strip_prefix = "bazel-embedded-cf5b240d510313b3383e0cdb550eb9f32be7244e",
-    url = "https://github.com/bazelembedded/bazel-embedded/archive/cf5b240d510313b3383e0cdb550eb9f32be7244e.zip",
-)
-
-openocd = use_extension("//starlark/firmware:open_ocd.bzl", "openocd_extension")
-use_repo(openocd, "com_openocd")
-
 http_archive(
     name = "LTC4151",
     build_file = "@//extlibs:LTC4151.bzl",
@@ -289,12 +278,16 @@ http_archive(
 
 git_repository = use_repo_rule("@bazel_tools//tools/build_defs/repo:git.bzl", "git_repository")
 
-git_repository(
-    name = "mdv6_firmware",
-    build_file = "@//extlibs:mdv6_firmware.bzl",
-    # Pinning to the exact commit guarantees Bazel will rebuild when this commit SHA is updated
-    commit = "4341d96e9be1cb01f10d52f7e80326b84dbfb4ea",  # latest commit on master branch
-    remote = "https://github.com/UBC-Thunderbots/MDv6_Firmware.git",
+http_file(
+    name = "md_firmware",
+    sha256 = "4547b1741af99c3497f7f55d09457d8caa1ab29dd9fad183dbe3779ddb413c2b",
+    urls = ["https://github.com/UBC-Thunderbots/MDv6.5_Firmware/releases/download/2026-12-12-aaf78b1/MDv6_Firmware.bin"],
+)
+
+http_file(
+    name = "md_blhost",
+    sha256 = "8fd83254e9a96a7e16a256d63bc043aa812e7d4681a510e194976c0d1fda255b",
+    urls = ["https://raw.githubusercontent.com/UBC-Thunderbots/MDv6.5_Firmware/aaf78b10aa505075ac2e5337a3b8e6c3612430f8/MDv6_Bootloader/blhost.py"],
 )
 
 http_archive(
@@ -329,28 +322,10 @@ http_file(
     urls = ["https://github.com/RoboCup-SSL/ssl-game-controller/releases/download/v3.23.0/ssl-game-controller_v3.23.0_darwin_arm64"],
 )
 
-bazel_dep(name = "toolchains_arm_gnu")
-archive_override(
-    module_name = "toolchains_arm_gnu",
-    # The upstream toolchain templates load `HOST_CONSTRAINTS` from
-    # `@local_config_platform`, which was removed in Bazel 9. Patch them to use
-    # the supported `@platforms//host` replacement instead.
-    patches = ["//starlark/patches/toolchains_arm_gnu:use_platforms_host_constraints.patch"],
-    sha256 = "40a97f3c09e31383b8204288c08989213de2863b561cf4d8f61e45060ef22854",
-    strip_prefix = "toolchains_arm_gnu-6895733b87d3a75a40056b12c3d6628bc6945011",
-    url = "https://github.com/hexdae/toolchains_arm_gnu/archive/6895733b87d3a75a40056b12c3d6628bc6945011.tar.gz",
-)
-
 ##############################################
 # Register our Toolchains
 ##############################################
 register_toolchains("@llvm//toolchain:all")
-
-arm_toolchain = use_extension("@toolchains_arm_gnu//:extensions.bzl", "arm_toolchain")
-arm_toolchain.arm_none_eabi()
-use_repo(arm_toolchain, "arm_none_eabi")
-
-register_toolchains("//toolchains:motor_board_toolchain")
 
 ##############################################
 # New local repos for our toolchains/compilers
