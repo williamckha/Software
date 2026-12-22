@@ -8,8 +8,9 @@ package(default_visibility = ["//visibility:public"])
 py_binary(
     name = "motion_test",
     srcs = [
-        ":motion_test.py",
+        ":cli.py",
     ],
+    main = "cli.py",
     data = [
         "//proto:import_all_protos",
         "//software:py_constants.so",
@@ -19,6 +20,7 @@ py_binary(
     deps = [
         "//software/embedded/robot_diagnostics_cli:embedded_communication",
         "//software/embedded/robot_diagnostics_cli:embedded_data",
+        "//software/gameplay_tests/motion:motion_tests",
         "@protobuf//:protobuf_python",
         requirement("rich"),
     ],
