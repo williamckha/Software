@@ -99,6 +99,19 @@ class Play
      */
     virtual void updateTactics(const PlayUpdate& play_update) = 0;
 
+    /**
+     * Populates the robot_state field of the given primitive from the robot in the
+     * world with the given id. If the robot is not present in the world, the field
+     * is left unset (so the primitive can still be used for robots driven without
+     * a valid World, e.g. from robot diagnostics).
+     *
+     * @param primitive The primitive to populate
+     * @param world The current world
+     * @param robot_id The id of the robot the primitive is for
+     */
+    void populatePrimitiveRobotState(TbotsProto::Primitive& primitive,
+                                     const World& world, RobotId robot_id) const;
+
    private:
     /**
      * Assigns the given tactics to as many of the given robots

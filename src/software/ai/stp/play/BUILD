@@ -137,6 +137,17 @@ cc_test(
     ],
 )
 
+cc_test(
+    name = "play_robot_state_test",
+    srcs = ["play_robot_state_test.cpp"],
+    deps = [
+        ":assigned_tactics_play",
+        "//shared/test_util:tbots_gtest_main",
+        "//software/ai/stp/tactic/move:move_tactic",
+        "//software/test_util",
+    ],
+)
+
 py_test(
     name = "passing_sim_test",
     srcs = [

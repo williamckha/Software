@@ -84,6 +84,7 @@ std::unique_ptr<TbotsProto::PrimitiveSet> Play::get(
                 robot_trajectories.erase(goalie_robot_id);
             }
 
+            populatePrimitiveRobotState(*primitive_proto, *world_ptr, goalie_robot_id);
             primitives_to_run->mutable_robot_primitives()->insert(
                 {goalie_robot_id, *primitive_proto});
             goalie_tactic->setLastExecutionRobot(goalie_robot_id);
@@ -158,6 +159,17 @@ std::unique_ptr<TbotsProto::PrimitiveSet> Play::get(
     primitives_to_run->set_sequence_number(sequence_number++);
 
     return primitives_to_run;
+}
+
+void Play::populatePrimitiveRobotState(TbotsProto::Primitive& primitive,
+                                       const World& world,
+                                       const RobotId robot_id) const
+{
+    const std::optional<Robot> robot = world.friendlyTeam().getRobotById(robot_id);
+    if (robot.has_value())
+    {
+        *(primitive.mutable_robot_state()) = *createRobotStateProto(robot.value());
+    }
 }
 
 const std::map<std::shared_ptr<const Tactic>, RobotId>& Play::getTacticRobotIdAssignment()
@@ -294,6 +306,7 @@ Play::assignTactics(const WorldPtr& world_ptr, TacticVector tactic_vector,
                     robot_trajectories.erase(robot_id);
                 }
 
+                populatePrimitiveRobotState(*primitive_proto, *world_ptr, robot_id);
                 primitives_to_run->mutable_robot_primitives()->insert(
                     {robot_id, *primitive_proto});
                 remaining_robots.erase(
