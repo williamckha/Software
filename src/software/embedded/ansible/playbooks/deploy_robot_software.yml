@@ -12,7 +12,6 @@
       thunderloop: ../../thunderloop_main
     archive_paths:
       robot_diagnostics_cli_tar: ../../robot_diagnostics_cli/robot_diagnostics_cli_tar.tar.gz
-      motion_test_tar: ../../motion_test/motion_test_tar.tar.gz
 
   tasks:
     - name: Copy SSH public key
@@ -88,13 +87,6 @@
           ansible.builtin.file:
             src: /home/robot/thunderbots_binaries/robot_diagnostics_cli
             dest: /home/robot/tbots_cli
-            state: link
-            force: true
-
-        - name: Create Link to Motion Test
-          ansible.builtin.file:
-            src: /home/robot/thunderbots_binaries/motion_test
-            dest: /home/robot/motion_test
             state: link
             force: true
 
