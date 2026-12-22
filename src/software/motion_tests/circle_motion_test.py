@@ -3,15 +3,15 @@
 import math
 
 from software.embedded.constants.py_constants import ROBOT_MAX_ANG_SPEED_RAD_PER_S
-from software.gameplay_tests.motion.motion_test import (
+from software.motion_tests.motion_test import (
     ORIENTATION_PARAM,
     SPEED_PARAM,
     MotionTest,
-    TestParam,
+    MotionTestParam,
     validate_positive,
 )
 
-RADIUS_PARAM = TestParam(
+RADIUS_PARAM = MotionTestParam(
     name="radius",
     type=float,
     default=1.0,
@@ -27,7 +27,7 @@ class CircleMotionTest(MotionTest):
     help = "Drive the robot in a circle."
 
     @classmethod
-    def parameters(cls) -> list[TestParam]:
+    def parameters(cls) -> list[MotionTestParam]:
         return [SPEED_PARAM, ORIENTATION_PARAM, RADIUS_PARAM]
 
     def velocity(self, t: float) -> tuple[float, float, float]:
@@ -62,3 +62,14 @@ class CircleMotionTest(MotionTest):
             f"circle ({self.orientation} orientation) at {self.speed:.2f} m/s "
             f"with radius {self.radius:.2f} m"
         )
+
+
+def test_circle_motion(motion_test_runner):
+    """Drive the robot in a circle (field test, launched from the main PC)."""
+    motion_test_runner.run(CircleMotionTest)
+
+
+if __name__ == "__main__":
+    from software.gameplay_tests.util import pytest_main
+
+    pytest_main(__file__)

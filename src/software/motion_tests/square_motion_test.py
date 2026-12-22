@@ -2,16 +2,16 @@
 
 import math
 
-from software.gameplay_tests.motion.motion_test import (
+from software.motion_tests.motion_test import (
     ORIENTATION_PARAM,
     SPEED_PARAM,
     MotionTest,
-    TestParam,
+    MotionTestParam,
     clamp_angular_speed,
     validate_positive,
 )
 
-SIZE_PARAM = TestParam(
+SIZE_PARAM = MotionTestParam(
     name="size",
     type=float,
     default=1.0,
@@ -19,7 +19,7 @@ SIZE_PARAM = TestParam(
     validate=validate_positive,
 )
 
-TURN_SPEED_PARAM = TestParam(
+TURN_SPEED_PARAM = MotionTestParam(
     name="turn_speed",
     type=float,
     default=2.0,
@@ -35,7 +35,7 @@ class SquareMotionTest(MotionTest):
     help = "Drive the robot in a square."
 
     @classmethod
-    def parameters(cls) -> list[TestParam]:
+    def parameters(cls) -> list[MotionTestParam]:
         return [SPEED_PARAM, ORIENTATION_PARAM, SIZE_PARAM, TURN_SPEED_PARAM]
 
     def velocity(self, t: float) -> tuple[float, float, float]:
@@ -68,3 +68,14 @@ class SquareMotionTest(MotionTest):
             f"square ({self.orientation} orientation) at {self.speed:.2f} m/s "
             f"with edge length {self.size:.2f} m"
         )
+
+
+def test_square_motion(motion_test_runner):
+    """Drive the robot in a square (field test, launched from the main PC)."""
+    motion_test_runner.run(SquareMotionTest)
+
+
+if __name__ == "__main__":
+    from software.gameplay_tests.util import pytest_main
+
+    pytest_main(__file__)

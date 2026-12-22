@@ -32,7 +32,7 @@ def validate_positive(value: float) -> Optional[str]:
 
 
 @dataclass(frozen=True)
-class TestParam:
+class MotionTestParam:
     """Declares one configurable parameter of a motion test.
 
     The declaration is the single source of truth for the parameter: it drives
@@ -56,7 +56,7 @@ class TestParam:
 
 
 # Parameters shared by multiple tests.
-SPEED_PARAM = TestParam(
+SPEED_PARAM = MotionTestParam(
     name="speed",
     type=float,
     default=0.5,
@@ -64,7 +64,7 @@ SPEED_PARAM = TestParam(
     normalize=clamp_speed,
 )
 
-ORIENTATION_PARAM = TestParam(
+ORIENTATION_PARAM = MotionTestParam(
     name="orientation",
     type=str,
     default="facing",
@@ -76,7 +76,7 @@ ORIENTATION_PARAM = TestParam(
 )
 
 #: Common run parameter applied to every test by the CLI.
-DURATION_PARAM = TestParam(
+DURATION_PARAM = MotionTestParam(
     name="duration",
     type=float,
     default=30.0,
@@ -105,7 +105,7 @@ class MotionTest(ABC):
 
     @classmethod
     @abstractmethod
-    def parameters(cls) -> list[TestParam]:
+    def parameters(cls) -> list[MotionTestParam]:
         """Return the configurable parameters for this test."""
 
     @abstractmethod
