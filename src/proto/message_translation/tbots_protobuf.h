@@ -248,6 +248,21 @@ std::optional<TrajectoryPath> createTrajectoryPathFromParams(
     const robot_constants::RobotConstants& robot_constants);
 
 /**
+ * Serialize a TrajectoryPath into 2D trajectory path parameters. This is the inverse of
+ * createTrajectoryPathFromParams.
+ *
+ * @param path The trajectory path to serialize
+ * @param start_position The start position of the trajectory path
+ * @param initial_velocity The initial velocity of the trajectory path
+ * @param max_speed_mode The max allowed speed mode of the trajectory path
+ * @param params Output trajectory path params to populate
+ */
+void serializeTrajectoryPath(const TrajectoryPath& path, const Point& start_position,
+                             const Vector& initial_velocity,
+                             TbotsProto::MaxAllowedSpeedMode max_speed_mode,
+                             TbotsProto::TrajectoryPathParams2D& params);
+
+/**
  * Generate an angular trajectory path given angular trajectory proto parameters
  *
  * @param params Angular trajectory path

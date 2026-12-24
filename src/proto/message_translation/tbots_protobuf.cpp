@@ -473,6 +473,29 @@ std::optional<TrajectoryPath> createTrajectoryPathFromParams(
     return trajectory_path;
 }
 
+void serializeTrajectoryPath(const TrajectoryPath& path, const Point& start_position,
+                             const Vector& initial_velocity,
+                             TbotsProto::MaxAllowedSpeedMode max_speed_mode,
+                             TbotsProto::TrajectoryPathParams2D& params)
+{
+    *(params.mutable_start_position())   = *createPointProto(start_position);
+    *(params.mutable_destination())      = *createPointProto(path.getDestination());
+    *(params.mutable_initial_velocity()) = *createVectorProto(initial_velocity);
+    params.set_max_speed_mode(max_speed_mode);
+
+    const auto& path_nodes = path.getTrajectoryPathNodes();
+    // The last path node goes to the destination which is stored above
+    for (unsigned int i = 0; i + 1 < path_nodes.size(); ++i)
+    {
+        TbotsProto::TrajectoryPathParams2D::SubDestination* sub_destination_proto =
+            params.add_sub_destinations();
+        *(sub_destination_proto->mutable_sub_destination()) =
+            *createPointProto(path_nodes[i].getTrajectory()->getDestination());
+        sub_destination_proto->set_connection_time_s(
+            static_cast<float>(path_nodes[i].getTrajectoryEndTime()));
+    }
+}
+
 BangBangTrajectory1DAngular createAngularTrajectoryFromParams(
     const TbotsProto::TrajectoryParamsAngular1D& params,
     const AngularVelocity& initial_velocity,

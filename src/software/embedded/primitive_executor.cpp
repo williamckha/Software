@@ -13,8 +13,12 @@
 #include "software/physics/velocity_conversion_util.h"
 
 PrimitiveExecutor::PrimitiveExecutor(
-    const robot_constants::RobotConstants& robot_constants, const RobotId robot_id)
-    : robot_state_(), robot_constants_(robot_constants), robot_id_(robot_id)
+    const robot_constants::RobotConstants& robot_constants, const RobotId robot_id,
+    bool open_loop_position_control)
+    : robot_state_(),
+      robot_constants_(robot_constants),
+      robot_id_(robot_id),
+      open_loop_position_control_(open_loop_position_control)
 {
 }
 
@@ -29,23 +33,34 @@ void PrimitiveExecutor::updatePrimitive(const TbotsProto::Primitive& primitive_m
 
     if (current_primitive_.has_move())
     {
-        const auto new_trajectory_path =
-            createTrajectoryPathFromParams(current_primitive_.move().xy_traj_params(),
-                                           robot_state_.velocity(), robot_constants_);
+        // A non-zero trajectory_id marks a precomputed trajectory. If the id matches the
+        // one we are already re-playing, keep playing it forward without resetting.
+        const uint64_t trajectory_id = current_primitive_.move().trajectory_id();
+        const bool same_trajectory =
+            trajectory_id != 0 && trajectory_id == active_trajectory_id_;
 
-        const auto new_angular_trajectory = createAngularTrajectoryFromParams(
-            current_primitive_.move().w_traj_params(), robot_state_.angularVelocity(),
-            robot_constants_);
+        if (!same_trajectory)
+        {
+            const auto new_trajectory_path =
+                createTrajectoryPathFromParams(current_primitive_.move().xy_traj_params(),
+                                               robot_state_.velocity(), robot_constants_);
 
-        trajectory_path_ = new_trajectory_path;
-        position_controller_.reset();
-        time_since_linear_trajectory_creation_ =
-            Duration::fromSeconds(VISION_TO_ROBOT_DELAY_S);
+            const auto new_angular_trajectory = createAngularTrajectoryFromParams(
+                current_primitive_.move().w_traj_params(), robot_state_.angularVelocity(),
+                robot_constants_);
 
-        angular_trajectory_ = new_angular_trajectory;
-        orientation_controller_.reset();
-        time_since_angular_trajectory_creation_ =
-            Duration::fromSeconds(VISION_TO_ROBOT_DELAY_S);
+            trajectory_path_ = new_trajectory_path;
+            position_controller_.reset();
+            time_since_linear_trajectory_creation_ =
+                Duration::fromSeconds(VISION_TO_ROBOT_DELAY_S);
+
+            angular_trajectory_ = new_angular_trajectory;
+            orientation_controller_.reset();
+            time_since_angular_trajectory_creation_ =
+                Duration::fromSeconds(VISION_TO_ROBOT_DELAY_S);
+
+            active_trajectory_id_ = trajectory_id;
+        }
     }
 
     const auto update_end = std::chrono::steady_clock::now();
@@ -69,9 +84,19 @@ Vector PrimitiveExecutor::getPrevCommandedVelocity() const
 
 Vector PrimitiveExecutor::stepTargetLinearVelocity(const Duration& delta_time)
 {
-    Vector target_v_global =
-        position_controller_.step(robot_state_.position(), *trajectory_path_,
-                                  time_since_linear_trajectory_creation_, delta_time);
+    Vector target_v_global;
+    if (open_loop_position_control_)
+    {
+        // Open loop: command the trajectory's nominal velocity without position feedback.
+        target_v_global = trajectory_path_->getVelocity(
+            time_since_linear_trajectory_creation_.toSeconds());
+    }
+    else
+    {
+        target_v_global =
+            position_controller_.step(robot_state_.position(), *trajectory_path_,
+                                      time_since_linear_trajectory_creation_, delta_time);
+    }
 
     // make sure robot doesn't go faster than max speed (speed is frame-invariant)
     target_v_global = target_v_global.normalize(

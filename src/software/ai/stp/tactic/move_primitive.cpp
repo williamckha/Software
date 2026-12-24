@@ -52,110 +52,134 @@ MovePrimitive::MovePrimitive(
     }
 }
 
+MovePrimitive::MovePrimitive(
+    const Robot& robot, const TrajectoryPath& path, const Point& start_position,
+    const Vector& start_velocity, const Angle& final_angle,
+    const TbotsProto::MaxAllowedSpeedMode& max_allowed_speed_mode,
+    const TbotsProto::DribblerMode& dribbler_mode,
+    const AutoChipOrKick& auto_chip_or_kick, uint64_t trajectory_id)
+    : robot(robot),
+      destination(path.getDestination()),
+      final_angle(final_angle),
+      dribbler_mode(dribbler_mode),
+      auto_chip_or_kick(auto_chip_or_kick),
+      ball_collision_type(TbotsProto::BallCollisionType::AVOID),
+      max_allowed_speed_mode(max_allowed_speed_mode),
+      obstacle_avoidance_mode(TbotsProto::ObstacleAvoidanceMode::SAFE),
+      precomputed_path_(path),
+      replay_start_position_(start_position),
+      replay_start_velocity_(start_velocity),
+      trajectory_id_(trajectory_id)
+{
+    estimated_cost = path.getTotalTime();
+}
+
 std::pair<std::optional<TrajectoryPath>, std::unique_ptr<TbotsProto::Primitive>>
 MovePrimitive::generatePrimitiveProtoMessage(
     const World& world, const std::set<TbotsProto::MotionConstraint>& motion_constraints,
     const std::map<RobotId, TrajectoryPath>& robot_trajectories,
     const RobotNavigationObstacleFactory& obstacle_factory)
 {
-    // Generate obstacle avoiding trajectory
-    updateObstacles(world, motion_constraints, robot_trajectories, obstacle_factory);
+    Point start_position;
+    Vector start_velocity;
 
-    double max_speed = convertMaxAllowedSpeedModeToMaxAllowedSpeed(
-        max_allowed_speed_mode, robot.robotConstants());
-    KinematicConstraints constraints(
-        max_speed, robot.robotConstants().robot_trajectory_max_acceleration_m_per_s_2,
-        robot.robotConstants().robot_trajectory_max_deceleration_m_per_s_2);
-
-    // Shrink the field by the radius of robot to ensure robot don't go out of bounds, if
-    // we are in a game Return normal field boundaries if not in a game
-    Rectangle field_boundary = world.field().fieldBoundary();
-
-    double shrink_amount = world.gameState().isPlaying() ? ROBOT_MAX_RADIUS_METERS : 0.0;
-    Point neg_x_neg_y_corner(field_boundary.negXNegYCorner().x() + shrink_amount,
-                             field_boundary.negXNegYCorner().y() + shrink_amount);
-    Point pos_x_pos_y_corner(field_boundary.posXPosYCorner().x() - shrink_amount,
-                             field_boundary.posXPosYCorner().y() - shrink_amount);
-    Rectangle navigable_area = Rectangle(neg_x_neg_y_corner, pos_x_pos_y_corner);
-
-
-    // If the robot is in a static obstacle, then we should first move to the nearest
-    // point out
-    std::optional<Point> updated_start_position =
-        endInObstacleSample(field_obstacles, robot.position(), navigable_area);
-    if (updated_start_position.has_value() &&
-        updated_start_position.value() != robot.position())
+    if (precomputed_path_.has_value())
     {
-        destination = updated_start_position.value();
+        // Replay a precomputed trajectory path: no planning or obstacle avoidance.
+        traj_path      = *precomputed_path_;
+        start_position = replay_start_position_;
+        start_velocity = replay_start_velocity_;
+        estimated_cost = traj_path->getTotalTime();
     }
     else
     {
-        std::optional<Point> updated_destination =
-            endInObstacleSample(field_obstacles, destination, navigable_area);
-        if (updated_destination.has_value())
+        // Generate obstacle avoiding trajectory
+        updateObstacles(world, motion_constraints, robot_trajectories, obstacle_factory);
+
+        double max_speed = convertMaxAllowedSpeedModeToMaxAllowedSpeed(
+            max_allowed_speed_mode, robot.robotConstants());
+        KinematicConstraints constraints(
+            max_speed, robot.robotConstants().robot_trajectory_max_acceleration_m_per_s_2,
+            robot.robotConstants().robot_trajectory_max_deceleration_m_per_s_2);
+
+        // Shrink the field by the radius of robot to ensure robot don't go out of bounds,
+        // if we are in a game Return normal field boundaries if not in a game
+        Rectangle field_boundary = world.field().fieldBoundary();
+
+        double shrink_amount =
+            world.gameState().isPlaying() ? ROBOT_MAX_RADIUS_METERS : 0.0;
+        Point neg_x_neg_y_corner(field_boundary.negXNegYCorner().x() + shrink_amount,
+                                 field_boundary.negXNegYCorner().y() + shrink_amount);
+        Point pos_x_pos_y_corner(field_boundary.posXPosYCorner().x() - shrink_amount,
+                                 field_boundary.posXPosYCorner().y() - shrink_amount);
+        Rectangle navigable_area = Rectangle(neg_x_neg_y_corner, pos_x_pos_y_corner);
+
+
+        // If the robot is in a static obstacle, then we should first move to the nearest
+        // point out
+        std::optional<Point> updated_start_position =
+            endInObstacleSample(field_obstacles, robot.position(), navigable_area);
+        if (updated_start_position.has_value() &&
+            updated_start_position.value() != robot.position())
         {
-            // Update the destination. Note that this may be the same as the original
-            // destination.
-            destination = updated_destination.value();
+            destination = updated_start_position.value();
         }
         else
         {
-            LOG(WARNING) << "Could not move the destination for robot " << robot.id()
-                         << " from " << destination
-                         << " to a point outside of the field obstacles.";
+            std::optional<Point> updated_destination =
+                endInObstacleSample(field_obstacles, destination, navigable_area);
+            if (updated_destination.has_value())
+            {
+                // Update the destination. Note that this may be the same as the original
+                // destination.
+                destination = updated_destination.value();
+            }
+            else
+            {
+                LOG(WARNING) << "Could not move the destination for robot " << robot.id()
+                             << " from " << destination
+                             << " to a point outside of the field obstacles.";
+            }
         }
-    }
 
-    std::optional<Point> prev_sub_destination;
-    auto prev_trajectory_it = robot_trajectories.find(robot.id());
-    if (prev_trajectory_it != robot_trajectories.end())
-    {
-        const auto& prev_trajectory_path_nodes =
-            prev_trajectory_it->second.getTrajectoryPathNodes();
-        if (!prev_trajectory_path_nodes.empty())
+        std::optional<Point> prev_sub_destination;
+        auto prev_trajectory_it = robot_trajectories.find(robot.id());
+        if (prev_trajectory_it != robot_trajectories.end())
         {
-            prev_sub_destination =
-                prev_trajectory_path_nodes[0].getTrajectory()->getDestination();
+            const auto& prev_trajectory_path_nodes =
+                prev_trajectory_it->second.getTrajectoryPathNodes();
+            if (!prev_trajectory_path_nodes.empty())
+            {
+                prev_sub_destination =
+                    prev_trajectory_path_nodes[0].getTrajectory()->getDestination();
+            }
         }
+
+        traj_path = planner.findTrajectory(robot.position(), destination,
+                                           robot.velocity(), constraints, obstacles,
+                                           navigable_area, prev_sub_destination);
+
+        if (!traj_path.has_value())
+        {
+            return std::make_pair(std::nullopt, createStopPrimitiveProto());
+        }
+
+        estimated_cost = traj_path->getTotalTime();
+        start_position = robot.position();
+        start_velocity = robot.velocity();
     }
-
-    traj_path = planner.findTrajectory(robot.position(), destination, robot.velocity(),
-                                       constraints, obstacles, navigable_area,
-                                       prev_sub_destination);
-
-    if (!traj_path.has_value())
-    {
-        return std::make_pair(std::nullopt, createStopPrimitiveProto());
-    }
-
-    estimated_cost = traj_path->getTotalTime();
 
     // Populate the move primitive proto with the trajectory path parameters
     auto primitive_proto = std::make_unique<TbotsProto::Primitive>();
 
     TbotsProto::TrajectoryPathParams2D xy_traj_params;
-    *(xy_traj_params.mutable_start_position())   = *createPointProto(robot.position());
-    *(xy_traj_params.mutable_destination())      = *createPointProto(destination);
-    *(xy_traj_params.mutable_initial_velocity()) = *createVectorProto(robot.velocity());
-    xy_traj_params.set_max_speed_mode(max_allowed_speed_mode);
+    serializeTrajectoryPath(*traj_path, start_position, start_velocity,
+                            max_allowed_speed_mode, xy_traj_params);
     *(primitive_proto->mutable_move()->mutable_xy_traj_params()) = xy_traj_params;
 
-    const auto& path_nodes = traj_path->getTrajectoryPathNodes();
-    // Populate the sub-destinations if there are any
-    if (path_nodes.size() >= 2)
+    if (trajectory_id_ != 0)
     {
-        // The last path node goes to the destination which is stored above
-        for (unsigned int i = 0; i < path_nodes.size() - 1; ++i)
-        {
-            TbotsProto::TrajectoryPathParams2D::SubDestination sub_destination_proto;
-            *(sub_destination_proto.mutable_sub_destination()) =
-                *createPointProto(path_nodes[i].getTrajectory()->getDestination());
-            sub_destination_proto.set_connection_time_s(
-                static_cast<float>(path_nodes[i].getTrajectoryEndTime()));
-            *(primitive_proto->mutable_move()
-                  ->mutable_xy_traj_params()
-                  ->add_sub_destinations()) = sub_destination_proto;
-        }
+        primitive_proto->mutable_move()->set_trajectory_id(trajectory_id_);
     }
 
     TbotsProto::TrajectoryParamsAngular1D w_traj_params;

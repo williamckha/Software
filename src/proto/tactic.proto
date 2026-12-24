@@ -30,6 +30,9 @@ message Tactic
         HaltTactic halt                                     = 14;
         PassDefenderTactic pass_defender                    = 15;
         KickOrChipTactic kick_or_chip                       = 16;
+        CircleTrajectoryTactic circle_trajectory            = 17;
+        SquareTrajectoryTactic square_trajectory            = 18;
+        StarTrajectoryTactic star_trajectory                = 19;
     }
 }
 
@@ -166,4 +169,40 @@ message KickOrChipTactic
     required Angle kick_or_chip_direction = 2;
     // How the robot will chip or kick the ball
     required AutoChipOrKick auto_chip_or_kick = 3;
+}
+
+message CircleTrajectoryTactic
+{
+    // The center of the circle
+    required Point center = 1;
+    // The radius of the circle
+    required double radius_meters = 2;
+    // The number of straight-line segments used to approximate the circle
+    optional uint32 num_segments = 3 [default = 36];
+    // The max allowed speed mode to use when generating the trajectory
+    optional MaxAllowedSpeedMode max_speed_mode = 4 [default = PHYSICAL_LIMIT];
+}
+
+message SquareTrajectoryTactic
+{
+    // The center of the square
+    required Point center = 1;
+    // The length of each side of the square
+    required double side_length_meters = 2;
+    // The max allowed speed mode to use when generating the trajectory
+    optional MaxAllowedSpeedMode max_speed_mode = 3 [default = PHYSICAL_LIMIT];
+}
+
+message StarTrajectoryTactic
+{
+    // The center of the star
+    required Point center = 1;
+    // The radius of the outer points of the star
+    required double outer_radius_meters = 2;
+    // The radius of the inner points of the star
+    required double inner_radius_meters = 3;
+    // The number of points (spokes) of the star
+    optional uint32 num_points = 4 [default = 5];
+    // The max allowed speed mode to use when generating the trajectory
+    optional MaxAllowedSpeedMode max_speed_mode = 5 [default = PHYSICAL_LIMIT];
 }
