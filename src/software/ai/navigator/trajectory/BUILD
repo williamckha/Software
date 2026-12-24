@@ -121,6 +121,28 @@ cc_library(
     ],
 )
 
+cc_library(
+    name = "test_trajectories",
+    srcs = ["test_trajectories.cpp"],
+    hdrs = ["test_trajectories.h"],
+    deps = [
+        ":bang_bang_trajectory_2d",
+        ":trajectory_path",
+        "//software/geom:point",
+        "//software/geom:vector",
+    ],
+)
+
+cc_test(
+    name = "test_trajectories_test",
+    srcs = ["test_trajectories_test.cpp"],
+    deps = [
+        ":test_trajectories",
+        "//shared/test_util:tbots_gtest_main",
+        "//software/geom/algorithms:algorithms",
+    ],
+)
+
 cc_test(
     name = "bang_bang_trajectory_1d_test",
     srcs = ["bang_bang_trajectory_1d_test.cpp"],

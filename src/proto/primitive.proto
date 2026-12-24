@@ -125,6 +125,11 @@ message MovePrimitive
     TrajectoryPathParams2D xy_traj_params   = 10;
     TrajectoryParamsAngular1D w_traj_params = 11;
     DribblerMode dribbler_mode              = 12;
+
+    // A stable identifier for a precomputed trajectory. When this is set, the
+    // primitive executor keeps playing the same trajectory forward across ticks
+    // (instead of resetting it on every new primitive) as long as the id is unchanged.
+    uint64 trajectory_id = 13;
 }
 
 message StopPrimitive {}

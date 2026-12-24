@@ -30,6 +30,7 @@ message Tactic
         HaltTactic halt                                     = 14;
         PassDefenderTactic pass_defender                    = 15;
         KickOrChipTactic kick_or_chip                       = 16;
+        TrajectoryTestTactic trajectory_test                = 17;
     }
 }
 
@@ -166,4 +167,47 @@ message KickOrChipTactic
     required Angle kick_or_chip_direction = 2;
     // How the robot will chip or kick the ball
     required AutoChipOrKick auto_chip_or_kick = 3;
+}
+
+message TrajectoryTestTactic
+{
+    // The shape of the predetermined test trajectory to execute
+    oneof shape
+    {
+        CircleTrajectory circle = 1;
+        SquareTrajectory square = 2;
+        StarTrajectory star = 3;
+    }
+    // The max allowed speed mode to use when generating the test trajectory
+    optional MaxAllowedSpeedMode max_speed_mode = 4 [default = PHYSICAL_LIMIT];
+}
+
+message CircleTrajectory
+{
+    // The center of the circle
+    required Point center = 1;
+    // The radius of the circle
+    required double radius_meters = 2;
+    // The number of straight-line segments used to approximate the circle
+    optional uint32 num_segments = 3 [default = 36];
+}
+
+message SquareTrajectory
+{
+    // The center of the square
+    required Point center = 1;
+    // The length of each side of the square
+    required double side_length_meters = 2;
+}
+
+message StarTrajectory
+{
+    // The center of the star
+    required Point center = 1;
+    // The radius of the outer points of the star
+    required double outer_radius_meters = 2;
+    // The radius of the inner points of the star
+    required double inner_radius_meters = 3;
+    // The number of points (spokes) of the star
+    optional uint32 num_points = 4 [default = 5];
 }

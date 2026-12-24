@@ -31,6 +31,7 @@ cc_library(
         "//software/ai/stp/tactic/pivot_kick:pivot_kick_tactic",
         "//software/ai/stp/tactic/receiver:receiver_tactic",
         "//software/ai/stp/tactic/shadow_enemy:shadow_enemy_tactic",
+        "//software/ai/stp/tactic/trajectory_test:trajectory_test_tactic",
     ],
 )
 

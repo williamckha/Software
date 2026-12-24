@@ -23,6 +23,7 @@ class ReceiverTactic;
 class ShadowEnemyTactic;
 class HaltTactic;
 class StopTestTactic;
+class TrajectoryTestTactic;
 class MoveGoalieToGoalLineTactic;
 class PrepareKickoffMoveTactic;
 class PlaceBallTactic;
@@ -64,6 +65,7 @@ class TacticVisitor
     virtual void visit(const ShadowEnemyTactic& tactic)          = 0;
     virtual void visit(const HaltTactic& tactic)                 = 0;
     virtual void visit(const StopTestTactic& tactic)             = 0;
+    virtual void visit(const TrajectoryTestTactic& tactic)       = 0;
     virtual void visit(const MoveGoalieToGoalLineTactic& tactic) = 0;
     virtual void visit(const PrepareKickoffMoveTactic& tactic)   = 0;
     virtual void visit(const PlaceBallTactic& tactic)            = 0;

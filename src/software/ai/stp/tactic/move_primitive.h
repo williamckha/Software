@@ -35,6 +35,30 @@ class MovePrimitive : public Primitive
                   const AutoChipOrKick& auto_chip_or_kick,
                   std::optional<double> cost_override = std::nullopt);
 
+    /**
+     * Create a Move Primitive that replays a precomputed trajectory path. Unlike the
+     * planner-based constructor, this does no obstacle avoidance and does not re-plan:
+     * the given trajectory path is serialized and executed as-is.
+     *
+     * @param robot Robot running this primitive
+     * @param path The precomputed trajectory path to replay
+     * @param start_position The start position of the trajectory path
+     * @param start_velocity The start velocity of the trajectory path
+     * @param final_angle Desired final orientation of the robot
+     * @param max_allowed_speed_mode Max allowed speed the robot can move at
+     * @param dribbler_mode Dribbler mode during this primitive
+     * @param auto_chip_or_kick Whether auto chip or kick is enabled
+     * @param trajectory_id A stable identifier for the trajectory. When non-zero, the
+     *                      primitive executor keeps replaying this trajectory across
+     *                      ticks as long as the id is unchanged.
+     */
+    MovePrimitive(const Robot& robot, const TrajectoryPath& path,
+                  const Point& start_position, const Vector& start_velocity,
+                  const Angle& final_angle,
+                  const TbotsProto::MaxAllowedSpeedMode& max_allowed_speed_mode,
+                  const TbotsProto::DribblerMode& dribbler_mode,
+                  const AutoChipOrKick& auto_chip_or_kick, uint64_t trajectory_id);
+
     ~MovePrimitive() override = default;
 
     /**
@@ -99,6 +123,12 @@ class MovePrimitive : public Primitive
     std::optional<TrajectoryPath> traj_path;
     BangBangTrajectory1DAngular angular_trajectory;
     TrajectoryPlanner planner;
+
+    // When set, this primitive replays the given trajectory path instead of planning one
+    std::optional<TrajectoryPath> precomputed_path_;
+    Point replay_start_position_;
+    Vector replay_start_velocity_;
+    uint64_t trajectory_id_ = 0;
 
     constexpr static unsigned int NUM_TRAJECTORY_VISUALIZATION_POINTS = 10;
     constexpr static unsigned int PROTO_DEDUPER_WINDOW_SIZE           = 5;

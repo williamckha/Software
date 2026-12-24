@@ -73,6 +73,8 @@ void MotionConstraintVisitor::visit(const StopTestTactic& tactic) {}
 
 void MotionConstraintVisitor::visit(const GoalieTestTactic& tactic) {}
 
+void MotionConstraintVisitor::visit(const TrajectoryTestTactic& tactic) {}
+
 void MotionConstraintVisitor::visit(const DribbleTactic& tactic) {}
 
 void MotionConstraintVisitor::visit(const GetBehindBallTactic& tactic) {}

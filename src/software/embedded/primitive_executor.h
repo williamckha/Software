@@ -25,9 +25,14 @@ class PrimitiveExecutor
      *
      * @param robot_constants The constants for the robot using this primitive executor
      * @param robot_id The ID of the robot using this primitive executor
+     * @param open_loop_position_control If true, the executor commands the trajectory's
+     *                                   nominal velocity without position feedback
+     *                                   (open loop). If false, closed-loop position
+     *                                   control (feedforward + PID) is used.
      */
     explicit PrimitiveExecutor(const robot_constants::RobotConstants& robot_constants,
-                               RobotId robot_id);
+                               RobotId robot_id,
+                               bool open_loop_position_control = false);
 
     /**
      * Starts executing a new primitive.
@@ -117,12 +122,17 @@ class PrimitiveExecutor
 
     robot_constants::RobotConstants robot_constants_;
     RobotId robot_id_;
+    bool open_loop_position_control_;
 
     std::optional<TrajectoryPath> trajectory_path_;
     std::optional<BangBangTrajectory1DAngular> angular_trajectory_;
 
     Duration time_since_linear_trajectory_creation_;
     Duration time_since_angular_trajectory_creation_;
+
+    // The trajectory_id of the trajectory currently being replayed. Used to keep
+    // replaying a precomputed trajectory across ticks instead of resetting it.
+    uint64_t active_trajectory_id_ = 0;
 
     PositionController position_controller_;
     OrientationController orientation_controller_;

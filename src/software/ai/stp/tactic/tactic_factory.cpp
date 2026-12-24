@@ -30,6 +30,7 @@ std::shared_ptr<Tactic> createTactic(
         PROTO_CREATE_TACTIC_CASE(Receiver, receiver)
         PROTO_CREATE_TACTIC_CASE(ShadowEnemy, shadow_enemy)
         PROTO_CREATE_TACTIC_CASE(Halt, halt)
+        PROTO_CREATE_TACTIC_CASE(TrajectoryTest, trajectory_test)
         case TbotsProto::Tactic::TACTIC_NOT_SET:
         {
             LOG(FATAL) << "Tactic not set";
@@ -209,6 +210,52 @@ std::shared_ptr<Tactic> createTactic(
     std::shared_ptr<const TbotsProto::AiConfig> ai_config_ptr)
 {
     auto tactic = std::make_shared<HaltTactic>(ai_config_ptr);
+    return tactic;
+}
+
+std::shared_ptr<Tactic> createTactic(
+    const TbotsProto::TrajectoryTestTactic& tactic_proto,
+    std::shared_ptr<const TbotsProto::AiConfig> ai_config_ptr)
+{
+    auto tactic = std::make_shared<TrajectoryTestTactic>(ai_config_ptr);
+
+    TrajectoryTestFSM::ControlParams params;
+    params.max_speed_mode = tactic_proto.max_speed_mode();
+
+    switch (tactic_proto.shape_case())
+    {
+        case TbotsProto::TrajectoryTestTactic::kCircle:
+        {
+            params.shape        = TrajectoryTestFSM::Shape::CIRCLE;
+            params.center       = createPoint(tactic_proto.circle().center());
+            params.radius       = tactic_proto.circle().radius_meters();
+            params.num_segments = tactic_proto.circle().num_segments();
+            break;
+        }
+        case TbotsProto::TrajectoryTestTactic::kSquare:
+        {
+            params.shape       = TrajectoryTestFSM::Shape::SQUARE;
+            params.center      = createPoint(tactic_proto.square().center());
+            params.side_length = tactic_proto.square().side_length_meters();
+            break;
+        }
+        case TbotsProto::TrajectoryTestTactic::kStar:
+        {
+            params.shape        = TrajectoryTestFSM::Shape::STAR;
+            params.center       = createPoint(tactic_proto.star().center());
+            params.radius       = tactic_proto.star().outer_radius_meters();
+            params.inner_radius = tactic_proto.star().inner_radius_meters();
+            params.num_segments = tactic_proto.star().num_points();
+            break;
+        }
+        case TbotsProto::TrajectoryTestTactic::SHAPE_NOT_SET:
+        default:
+            LOG(WARNING)
+                << "TrajectoryTestTactic has no shape set, defaulting to a circle";
+            break;
+    }
+
+    tactic->updateControlParams(params);
     return tactic;
 }
 
